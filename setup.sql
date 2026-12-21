@@ -80,6 +80,7 @@ alter table public.device_blocks enable row level security;
 alter table public.weeks enable row level security;
 alter table public.signups enable row level security;
 alter table public.ledger enable row level security;
+alter table bibs_private.config enable row level security;
 revoke all on all tables in schema public from anon, authenticated, public;
 revoke all on all sequences in schema public from anon, authenticated, public;
 revoke all on schema bibs_private from anon, authenticated, public;
