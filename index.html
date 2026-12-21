@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bibs">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Bibs</title>
+<meta name="claude:search" content="Bibs is a weekly football game organiser laid out like a printed team sheet. Players tap in or out, the squad fills numbered places with a bench of reserves who move up when someone drops out, and the organiser picks bibs and non-bibs, charges subs and tracks who owes. Paper-white and ink design with a single high-vis yellow accent, like a five-a-side or nine-a-side kickabout organiser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0c);--ink:light-dark(#121412,#f2f3f1);--soft:light-dark(#5e645f,#a3aaa4);--rule:light-dark(#e4e6e3,#262926);--well:light-dark(#f3f4f2,#171917);--vis:#d4ff1f;--visink:#121412;--pitch:light-dark(#0f5a34,#5fd08f);--owe:light-dark(#c2361f,#ff7a63);--ease:cubic-bezier(.2,.7,.2,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Archivo,system-ui,sans-serif;font-stretch:100%;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:560px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;height:60px;border-bottom:1px solid var(--rule)}
+.mark{font-weight:800;font-stretch:125%;font-size:22px;letter-spacing:-.02em}
+.mark i{display:inline-block;width:10px;height:10px;background:var(--vis);margin-left:3px;border-radius:2px;outline:1.5px solid var(--ink);outline-offset:-1.5px}
+.nav{display:flex;gap:22px;height:100%}
+.nav button{height:100%;font-size:15px;font-weight:500;color:var(--soft);border-bottom:2px solid transparent;margin-bottom:-1px}
+.nav button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+</style>
+<header class="wrap top">
+ <a class="mark" href="?org" aria-label="Bibs" style="color:inherit;text-decoration:none">Bibs<i aria-hidden="true"></i></a>
+ <nav class="nav" role="tablist" id="nav"></nav>
+</header>
+
+<style>
+.hero{padding:28px 0 24px}
+.meta{font-size:15px;color:var(--soft)}
+.tally{display:flex;align-items:baseline;gap:6px;margin-top:10px;font-stretch:72%;font-weight:800;line-height:.85;letter-spacing:-.02em}
+.tally b{font-size:min(30vw,148px)}
+.tally span{font-size:min(10vw,48px);color:var(--soft);font-weight:600}
+.left{margin-top:12px;font-weight:600;font-size:17px}
+.segs{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:3px;margin-top:16px;height:14px}
+.segs span{background:var(--well);border-radius:2px;transition:background .35s var(--ease)}
+.segs span.f{background:var(--ink)}
+.segs span.m{background:var(--vis);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.you{padding:22px 0 26px;border-top:1px solid var(--rule)}
+.who{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.who label{font-size:15px;color:var(--soft)}
+.pick{position:relative}
+.pick select{appearance:none;-webkit-appearance:none;border:0;background:transparent;font-size:17px;font-weight:600;padding:8px 22px 8px 0;text-align:right;min-height:44px;cursor:pointer}
+.pick::after{content:"";position:absolute;right:2px;top:50%;width:7px;height:7px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.status{font-size:22px;font-weight:700;font-stretch:88%;line-height:1.2;margin-top:14px;letter-spacing:-.01em}
+.status small{display:block;font-size:15px;font-weight:400;font-stretch:100%;color:var(--soft);margin-top:4px;letter-spacing:0}
+.owe{margin-top:12px;color:var(--owe);font-weight:600;font-size:15px}
+.act{display:flex;gap:10px;margin-top:20px}
+.go{flex:1;min-height:56px;border-radius:10px;font-weight:700;font-size:17px;transition:transform .12s var(--ease),background .2s}
+.go:active{transform:scale(.98)}
+.go.p{background:var(--vis);color:var(--visink)}
+.go.s{background:var(--well)}
+.go.q{flex:0 0 auto;padding:0 20px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--rule)}
+</style>
+<main class="wrap" id="app"><section class="lock"><p class="lede">Loading…</p></section></main>
+
+<style>
+.sheet{border-top:1px solid var(--rule);padding:22px 0 8px}
+.sh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.sh h2{font-size:15px;font-weight:600}
+.sh span{font-size:14px;color:var(--soft)}
+.rows{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+.rows li{display:flex;align-items:center;gap:12px;height:44px;border-bottom:1px solid var(--rule);font-weight:500}
+.rows li em{font-style:normal;width:24px;color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
+.rows li.e{color:var(--soft);font-weight:400}
+.rows li.me span{background:var(--vis);color:var(--visink);padding:1px 6px;margin-left:-6px;border-radius:3px}
+.rows li.new{animation:in .5s var(--ease)}
+@keyframes in{from{background:var(--vis)}to{background:transparent}}
+.bench{margin-top:22px}
+.none{color:var(--soft);font-size:15px;padding:10px 0}
+.foot{color:var(--soft);font-size:13px;padding:28px 0 40px}
+@media(max-width:380px){.rows{grid-template-columns:1fr}}
+</style>
+
+<style>
+.sub{display:flex;gap:6px;padding:18px 0 4px;overflow-x:auto}
+.sub button{flex:none;min-height:40px;padding:0 14px;border-radius:8px;font-size:15px;font-weight:500;color:var(--soft);white-space:nowrap}
+.sub button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.pane{padding:18px 0 8px}
+.pane h1{font-size:30px;font-weight:800;font-stretch:80%;line-height:1.05;letter-spacing:-.015em}
+.lede{color:var(--soft);margin-top:6px;font-size:15px}
+.line{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--rule)}
+.line .n{flex:1;font-weight:500}
+.line .v{font-variant-numeric:tabular-nums;font-weight:600}
+.lst{list-style:none;margin:18px 0 0;padding:0;border-top:1px solid var(--rule)}
+.tog{display:flex;background:var(--well);border-radius:8px;padding:3px}
+.tog button{min-height:38px;min-width:58px;padding:0 10px;border-radius:6px;font-size:14px;font-weight:600;color:var(--soft)}
+.tog button.b{background:var(--vis);color:var(--visink)}
+.tog button.nb{background:var(--ink);color:var(--bg)}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:10px;margin-top:20px}
+.vs div{font-stretch:72%;font-weight:800;font-size:56px;line-height:.9}
+.vs div:last-child{text-align:right}
+.vs small{display:block;font-size:14px;font-weight:600;font-stretch:100%;color:var(--soft);margin-top:4px}
+.vs span{color:var(--soft);font-weight:600;padding-bottom:20px}
+.vs .bib{display:inline-block;width:.42em;height:.42em;background:var(--vis);border-radius:3px;margin-right:6px;outline:1.5px solid var(--ink);outline-offset:-1.5px;vertical-align:.1em}
+.chk{appearance:none;-webkit-appearance:none;width:26px;height:26px;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--soft);display:grid;place-items:center;cursor:pointer;flex:none;margin:0}
+.chk:checked{background:var(--ink);box-shadow:none}
+.chk:checked::after{content:"";width:6px;height:12px;border:solid var(--bg);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.line label{flex:1;font-weight:500;cursor:pointer;min-height:52px;display:flex;align-items:center}
+.total{font-stretch:72%;font-weight:800;font-size:64px;line-height:.9;margin-top:14px;color:var(--owe)}
+.total.ok{color:var(--pitch)}
+.mini{min-height:40px;padding:0 14px;border-radius:8px;background:var(--well);font-size:14px;font-weight:600}
+.del{width:44px;height:44px;display:grid;place-items:center;color:var(--soft)}
+.del svg{width:16px;height:16px}
+.fld{display:block;margin-top:16px}
+.fld span{display:block;font-size:14px;color:var(--soft);margin-bottom:6px}
+.fld input{width:100%;min-height:48px;border:0;border-radius:10px;background:var(--well);padding:0 14px;font-size:16px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.addrow{display:flex;gap:10px;margin-top:18px}
+.addrow input{flex:1;min-height:48px;border:0;border-radius:10px;background:var(--well);padding:0 14px;font-size:16px}
+.addrow .go{flex:0 0 auto;padding:0 22px;min-height:48px}
+.lock{padding:48px 0 24px}
+.pin{display:flex;gap:10px;margin-top:22px}
+.pin input{width:100%;max-width:220px;min-height:56px;border:0;border-radius:10px;background:var(--well);padding:0 16px;font-size:24px;letter-spacing:.4em;font-variant-numeric:tabular-nums}
+.ico{width:18px;height:18px;vertical-align:-3px;margin-right:8px}
+.link{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.state{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:600;margin-top:14px}
+.state::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--soft)}
+.state.on::before{background:var(--pitch)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:13px 18px;border-radius:10px;font-weight:600;font-size:15px;max-width:calc(100vw - 40px);opacity:0;transition:opacity .25s var(--ease),transform .25s var(--ease);pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+<style>
+.rows li span small,.line small{display:block;font-size:12px;font-weight:400;color:var(--soft);line-height:1.2}
+.rows li.me span small{color:var(--visink)}
+.inl{display:flex;gap:10px;margin-top:14px}
+.inl input{flex:1;min-height:52px;border:0;border-radius:10px;background:var(--well);padding:0 14px;font-size:16px}
+.inl .go{flex:0 0 auto;padding:0 22px;min-height:52px}
+.txt{margin-top:14px;font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+.mates{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--rule)}
+.side{display:flex;gap:6px;margin-top:18px}
+.side button{flex:1;min-height:52px;border-radius:10px;background:var(--well);font-weight:700;color:var(--soft);display:flex;align-items:center;justify-content:center;gap:8px}
+.side button.on{background:var(--ink);color:var(--bg)}
+.side button.on.b{background:var(--vis);color:var(--visink)}
+.sw{width:12px;height:12px;border-radius:3px;background:var(--vis);outline:1.5px solid currentColor;outline-offset:-1.5px}
+.sw.n{background:var(--ink)}
+.side button.on .sw.n{background:var(--bg)}
+.pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;margin-top:12px}
+.pool button{min-height:48px;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--rule);font-weight:600;padding:4px 8px;line-height:1.15;transition:transform .1s var(--ease)}
+.pool button:active{transform:scale(.96)}
+.pool button small{display:block;font-size:11px;font-weight:400;color:var(--soft)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:22px}
+.cols h2{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.cols h2 span{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--soft);font-weight:600}
+.cols ol{list-style:none;margin:0;padding:0}
+.cols li{border-bottom:1px solid var(--rule)}
+.cols li button,.cols li label{width:100%;min-height:46px;display:flex;align-items:center;gap:10px;text-align:left;font-weight:500;cursor:pointer}
+.cols li.new{animation:in .5s var(--ease)}
+.cols .empty{color:var(--soft);font-size:14px;padding:12px 0}
+.paid label{color:var(--soft)}
+.also{font-size:12px;color:var(--owe);font-weight:600;margin-left:auto;white-space:nowrap}
+.night .total{color:var(--ink)}
+.prog{height:8px;background:var(--well);border-radius:4px;margin-top:14px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--pitch);transition:width .35s var(--ease)}
+</style>
+<style>
+.toast{display:flex;align-items:center;gap:16px;width:max-content}
+.toast.show{pointer-events:auto}
+.toast a,.toast button{flex:none;color:var(--vis);font-weight:700;text-decoration:none;min-height:32px;display:inline-flex;align-items:center;white-space:nowrap}
+.go.warn{background:var(--owe);color:#fff}
+.banner{margin-top:16px;padding:14px 16px;border-radius:10px;background:var(--vis);color:var(--visink);display:flex;gap:12px;align-items:flex-start}
+.banner b{display:block;font-size:17px}
+.banner p{font-size:14px;margin-top:2px}
+.banner>button{margin-left:auto;width:32px;height:32px;display:grid;place-items:center;flex:none}
+.banner>div{flex:1}
+.banner svg{width:14px;height:14px}
+.pay{margin-top:16px;padding-top:16px;border-top:1px solid var(--rule)}
+.pay .act{margin-top:12px}
+.bank{font-size:15px;line-height:1.6;margin-top:6px;font-variant-numeric:tabular-nums}
+.claim{font-size:12px;font-weight:600;color:var(--pitch);margin-left:auto;white-space:nowrap}
+.sws{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.sws button{width:40px;height:40px;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--rule)}
+.sws button[aria-pressed=true]{outline:2.5px solid var(--ink);outline-offset:2px}
+.tset{padding:18px 0;border-bottom:1px solid var(--rule)}
+.grp{font-size:13px;font-weight:600;color:var(--soft);margin-top:28px}
+body.busy{cursor:progress}body.busy #app button,body.busy #app input{pointer-events:none}
+.link{text-decoration:none}a.go,a.mini{color:inherit}a.go.p{color:var(--visink)}
+</style>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const CFG=window.BIBS_CFG||{url:'https://fkughhyhuxbgpqsbahmp.supabase.co',key:'sb_publishable_xC-nN8rPZM6z9bJUhh-vHw_vqQhzhVV'};
+const COLS=[['Yellow','#d4ff1f'],['Orange','#ff7a1a'],['Red','#e0362c'],['Blue','#2463eb'],['Sky','#7cc6ff'],['Green','#1f9d55'],['White','#ffffff'],['Black','#121412']];
+const $=i=>document.getElementById(i);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gbp=n=>{n=Number(n)||0;return '£'+(n%1?n.toFixed(2):n)};
+const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}};
+const same=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const X='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>';
+const SEND='<svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10l14-7-5 14-2.5-5.5z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></svg>';
+const wa=t=>'https://wa.me/?text='+encodeURIComponent(t);
+let tt;
+function toast(m,act='',ms=2800){const t=$('toast');t.innerHTML=`<span>${esc(m)}</span>${act}`;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),ms)}
+function copy(text,ok){try{if(!navigator.clipboard)throw 0;navigator.clipboard.writeText(text).then(()=>toast(ok),()=>toast('Copying isn\'t allowed here.'))}catch(e){toast('Copying isn\'t allowed here.')}}
+
+/* ---------- device + session ---------- */
+function device(){let d=ls.get('bibs.dev');if(!d||d.length<40){const a=new Uint8Array(32);crypto.getRandomValues(a);d=[...a].map(x=>x.toString(16).padStart(2,'0')).join('');ls.set('bibs.dev',d)}return d}
+const DEV=device();
+let sess=ls.get('bibs.session');
+const setSess=s=>{sess=s;ls.set('bibs.session',s)};
+async function raw(path,body,method='POST',auth=true){
+ const h={'apikey':CFG.key,'Content-Type':'application/json'};
+ if(auth){const t=await token();if(t)h.Authorization='Bearer '+t}
+ let r;
+ try{r=await fetch(CFG.url+path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body)})}catch(e){throw new Error('Can\'t reach Bibs. Check your signal and try again.')}
+ const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
+ if(!r.ok){const m=(j&&(j.message||j.msg||j.error_description||j.error))||'Something went wrong. Try again.';
+  if(r.status===401&&auth&&sess){setSess(null);return raw(path,body,method,false)}
+  throw new Error(friendly(m))}
+ return j;
+}
+function friendly(m){
+ if(/Invalid login credentials/i.test(m))return 'That email and password don\'t match.';
+ if(/Email not confirmed/i.test(m))return 'Confirm your email first. Check your inbox for the link.';
+ if(/already registered|already been registered/i.test(m))return 'There\'s already an account with that email. Sign in instead.';
+ if(/Password should be/i.test(m))return 'Use a password of at least 8 characters.';
+ if(/rate limit|too many/i.test(m))return 'Too many tries. Wait a minute and try again.';
+ if(/JWT|jwt/.test(m))return 'Your sign-in expired. Sign in again.';
+ return m;
+}
+async function token(){
+ if(!sess)return null;
+ if(sess.expires_at*1000-Date.now()<60000){
+  try{const j=await raw('/auth/v1/token?grant_type=refresh_token',{refresh_token:sess.refresh_token},'POST',false);saveAuth(j)}catch(e){setSess(null);return null}
+ }
+ return sess&&sess.access_token;
+}
+function saveAuth(j){if(!j||!j.access_token)return false;setSess({access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),email:j.user&&j.user.email||sess&&sess.email||''});return true}
+const rpc=(fn,args={})=>raw('/rest/v1/rpc/'+fn,args);
+const here=()=>location.origin+location.pathname;
+
+/* ---------- routing ---------- */
+const Q=new URLSearchParams(location.search);
+const SLUG=Q.get('g');
+const MODE=SLUG?'game':Q.has('owner')?'owner':'org';
+let recovery=false;
+(function readHash(){
+ if(!location.hash.includes('access_token')&&!location.hash.includes('error'))return;
+ const h=new URLSearchParams(location.hash.slice(1));
+ if(h.get('error_description'))setTimeout(()=>toast(h.get('error_description').replace(/\+/g,' ')),300);
+ if(h.get('access_token')){setSess({access_token:h.get('access_token'),refresh_token:h.get('refresh_token'),expires_at:+h.get('expires_at')||Math.floor(Date.now()/1000)+3600,email:''});recovery=h.get('type')==='recovery'}
+ history.replaceState(null,'',location.pathname+location.search);
+})();
+
+/* ---------- game page ---------- */
+let srv=null,ui={tab:'player',otab:'week',adding:'',draft:'',dupe:'',dupeStep:'',dupeFor:'',dupeMore:false,confirm:false,confirmWeek:false,pickFor:'b',flash:'',banner:false,busy:false,err:''},skew=0,lastShare='';
+const cap=()=>(srv.s.side||9)*2;
+const playing=()=>srv.ins.slice(0,cap());
+const bench=()=>srv.ins.slice(cap());
+const T=k=>srv.s.t[k];
+const lum=h=>{const n=parseInt(h.slice(1),16);return((n>>16)*299+((n>>8)&255)*587+(n&255)*114)/1000};
+const on=h=>lum(h)>150?'#121412':'#ffffff';
+const sw=k=>`<i class="sw" style="background:${T(k).col};color:var(--ink)"></i>`;
+const mateOf=n=>srv.guests[n]?`<small>${esc(srv.guests[n])}'s mate</small>`:'';
+const payer=n=>srv.guests[n]||n;
+const ref=n=>`Bibs ${n}`.slice(0,18);
+const link=()=>here()+'?g='+encodeURIComponent(SLUG);
+const undoFor=n=>(srv.undo||[]).find(u=>u.name===n&&new Date(u.until).getTime()-skew>Date.now());
+
+async function refresh(force){
+ try{
+  const s=await rpc('get_state',{p_slug:SLUG,p_device:DEV});
+  skew=new Date(s.now).getTime()-Date.now();srv=s;ui.err='';
+  const c=(s.s.side||9)*2,pos=s.me?s.ins.indexOf(s.me):-1,now=pos<0?'out':pos<c?'playing':'bench',key='bibs.pos.'+SLUG,was=ls.get(key);
+  if(was==='bench'&&now==='playing'&&!ui.justActed)ui.banner=true;
+  if(now!=='playing')ui.banner=false;
+  ls.set(key,now);ui.justActed=false;
+ }catch(e){ui.err=e.message;if(!srv){renderError(e.message);return}}
+ if(force||!typing())render();
+}
+const typing=()=>{const a=document.activeElement;return a&&a.closest&&a.closest('#app')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
+function renderError(m){$('app').innerHTML=`<section class="pane"><h1>Can't open this game</h1><p class="lede">${esc(m)}</p><div class="act"><button class="go s" id="retry">Try again</button></div></section>`}
+
+function nav(){
+ const t=$('nav');if(MODE!=='game'){t.innerHTML='';return}
+ t.innerHTML=`<button role="tab" id="t-player" aria-selected="${ui.tab==='player'}">Team sheet</button><button role="tab" id="t-org" aria-selected="${ui.tab==='org'}">Organiser</button>`;
+}
+
+function payBlock(due,me){
+ const s=srv.s;if(!due)return '';
+ const has=s.monzo||(s.sort&&s.acct);
+ if(!has)return `<div class="pay"><p class="lede">Pay ${gbp(due)} cash on the night.</p></div>`;
+ const claimed=Object.keys(srv.claimed).some(n=>n===me||srv.guests[n]===me)||srv.myOldClaimed;
+ return `<div class="pay"><div class="sh"><h2>Pay ${gbp(due)}</h2><span>${claimed?'Waiting for the organiser to check':''}</span></div>
+  ${s.sort&&s.acct?`<p class="bank">${esc(s.bankName||'Organiser')}<br>${esc(s.sort)} · ${esc(s.acct)}<br>Reference: ${esc(ref(me))}</p>`:''}
+  <div class="act">${s.monzo?`<a class="go p link" href="https://monzo.me/${encodeURIComponent(s.monzo)}/${Number(due).toFixed(2)}?d=${encodeURIComponent(ref(me))}" target="_blank" rel="noopener">Pay with Monzo.me</a>`:''}
+  ${s.sort&&s.acct?`<button class="go ${s.monzo?'q':'s'}" id="copybank">Copy details</button>`:''}</div>
+  ${claimed?'':`<button class="txt" id="claim">I've paid</button>`}
+ </div>`;
+}
+
+function sheetView(){
+ const p=playing(),b=bench(),me=srv.me,c=cap(),pos=me?srv.ins.indexOf(me):-1,left=c-p.length;
+ const segs=[...Array(c)].map((_,i)=>`<span class="${p[i]?(p[i]===me||me&&srv.guests[p[i]]===me?'m':'f'):''}"></span>`).join('');
+ const hero=`<section class="hero">
+  <p class="meta">${esc(srv.s.time)}${srv.s.venue?' · '+esc(srv.s.venue):''}</p>
+  <div class="tally num" aria-label="${p.length} of ${c} places taken"><b>${p.length}</b><span>/${c}</span></div>
+  <p class="left">${!srv.open?'Sign-up closed':left?`${left} ${left===1?'place':'places'} left`:`Full${b.length?` · ${b.length} on the bench`:''}`}</p>
+  <div class="segs" style="--n:${c}" aria-hidden="true">${segs}</div></section>`;
+ if(srv.phoneBlocked)return hero+`<section class="you"><p class="status">You can't sign up to this game<small>Speak to the organiser if you think that's a mistake.</small></p></section>`;
+ let head,sub='';
+ if(!srv.open&&pos<0){head='Sign-up is closed';sub='You\'ll get a message in the group when the next game opens.'}
+ else if(!me){head='Who are you?';sub='Pick your name, or add it if you\'re new. Your phone will remember it.'}
+ else if(pos<0){head='You\'re not down';sub=left?`${left} ${left===1?'place':'places'} left.`:'It\'s full, but you can go on the bench.'}
+ else if(pos<c){head='You\'re playing';sub=`Number ${pos+1} on the sheet.`}
+ else{head=`You're on the bench, R${pos-c+1}`;sub='You\'ll move up automatically if someone drops out. You only pay if you play.'}
+ const mine=me?srv.ins.filter(n=>srv.guests[n]===me):[];
+ const tonight=me?[me,...mine].filter(n=>p.includes(n)&&!srv.paid[n]).length*(+srv.s.sub||0):0;
+ const old=me?(+srv.myBal||0):0;
+ const banner=ui.banner&&me&&pos>=0&&pos<c?`<div class="banner" role="status"><div><b>You're in!</b><p>Someone dropped out, so you've moved up from the bench.</p></div><button id="gotit" aria-label="Dismiss">${X}</button></div>`:'';
+ let pick;
+ if(ui.dupe&&ui.dupeStep==='ask')pick=`<div class="banner" style="background:var(--well);color:var(--ink)"><div><b>There's already a ${esc(ui.dupe)}</b><p>Is that you, or are you a different ${esc(ui.dupe)}?</p><div class="act" style="margin-top:12px"><button class="go p" id="dupeme">That's me</button><button class="go q" id="dupenew">Different person</button></div></div></div>`;
+ else if(ui.dupe&&ui.dupeStep==='init'){const m=ui.dupeFor==='mate',f=ui.dupe.split(' ')[0];pick=`<div class="banner" style="background:var(--well);color:var(--ink)"><div><b>${m?`There's already a ${esc(f)}`:'Add your surname initial'}</b><p>${m?`What's your mate's surname initial? They'll show as ${esc(f)} plus the initial.`:`So everyone can tell you apart, you'll show as ${esc(f)} plus your initial.`}${ui.dupeMore?' That one\'s taken too, so add another letter.':''}</p><div class="inl"><input id="initial" maxlength="3" autocapitalize="characters" autocomplete="off" aria-label="Surname initial" placeholder="${ui.dupeMore?'e.g. Br':'e.g. B'}" style="max-width:120px"><button class="go p" id="saveinit">Done</button><button class="go q" id="cancelinit">Cancel</button></div></div></div>`}
+ else if(ui.adding==='me')pick=`<div class="inl"><input id="newme" placeholder="Your name" autocomplete="given-name" aria-label="Your name" value="${esc(ui.draft)}"><button class="go p" id="saveme">Add me</button></div><button class="txt" id="cancelme">Back to the list</button>`;
+ else if(me)pick=`<div class="who"><span class="lede" style="margin:0">Playing as</span><span style="display:flex;align-items:center;gap:14px"><b style="font-size:17px">${esc(me)}</b><button class="txt" style="margin:0;font-weight:500;color:var(--soft)" id="notme">Not you?</button></span></div>`;
+ else pick=`<div class="who"><label for="me">Playing as</label><div class="pick"><select id="me"><option value="">Choose</option>${srv.squad.map(n=>`<option>${esc(n)}</option>`).join('')}<option value="__new">I'm not on the list</option></select></div></div>`;
+ let act='';
+ const myUndo=me&&pos<0?undoFor(me):null;
+ if(me&&(srv.open||pos>=0||mine.length||myUndo)){
+  act=myUndo?'':pos<0?(srv.open?`<div class="act"><button class="go p" id="bin">${left?'I\'m in':'Join the bench'}</button></div>`:''):`<div class="act"><button class="go ${ui.confirm?'warn':'s'}" id="bout">${ui.confirm?'Tap again to drop out':'Drop out'}</button></div>`;
+  if(myUndo)act+=`<div class="banner" style="background:var(--well);color:var(--ink)"><div><b>Changed your mind?</b><p>For a few seconds you can go straight back in at number ${myUndo.i+1}, ahead of anyone on the bench.</p><div class="act" style="margin-top:12px"><button class="go p" data-undo="${esc(me)}">Put me back</button></div></div></div>`;
+  if(srv.open)act+=ui.adding==='mate'
+   ?`<div class="inl"><input id="newmate" placeholder="Your mate's name" autocomplete="off" aria-label="Your mate's name" value="${esc(ui.draft)}"><button class="go p" id="savemate">Add</button></div><p class="lede" style="margin-top:8px">Their ${gbp(srv.s.sub)} goes on your tab if they don't pay on the night.</p>`
+   :`<button class="txt" id="bring">Bring a mate</button>`;
+  if(mine.length)act+=`<div class="sh" style="margin-top:20px"><h2>Your ${mine.length>1?'mates':'mate'}</h2></div><ul class="mates" style="margin-top:6px">${mine.map(n=>{const i=srv.ins.indexOf(n);return `<li class="line"><span class="n">${esc(n)}<small>${i<c?'Playing':'On the bench, R'+(i-c+1)}</small></span><button class="mini" data-unmate="${esc(n)}" aria-label="${esc(n)} can't come">Can't come</button></li>`}).join('')}</ul>`;
+  const mu=(srv.undo||[]).filter(u=>u.name!==me&&new Date(u.until).getTime()-skew>Date.now());
+  if(mu.length)act+=mu.map(u=>`<div class="banner" style="background:var(--well);color:var(--ink)"><div><b>${esc(u.name)} taken off</b><p>Changed your mind? You can put them back for a few seconds.</p><div class="act" style="margin-top:12px"><button class="go q" data-undo="${esc(u.name)}">Put ${esc(u.name)} back</button></div></div></div>`).join('');
+ }
+ const owe=old>0?`<p class="owe">You also owe ${gbp(old)} from before.</p>`:'';
+ const row=(n,lab)=>n?`<li class="${n===me?'me':''} ${n===ui.flash?'new':''}"><em>${lab}</em><span>${esc(n)}${mateOf(n)}</span></li>`:`<li class="e"><em>${lab}</em>—</li>`;
+ return hero+`<section class="you">${pick}${banner}<p class="status">${head}<small>${sub}</small></p>${act}${owe}${me?payBlock(tonight+Math.max(old,0),me):''}</section>
+ <section class="sheet">
+  <div class="sh"><h2>Team sheet</h2><span class="num">${p.length} of ${c}</span></div>
+  <ol class="rows">${[...Array(c)].map((_,i)=>row(p[i],i+1)).join('')}</ol>
+  <div class="bench"><div class="sh"><h2>Bench</h2><span>${b.length?'In order':''}</span></div>
+  ${b.length?`<ol class="rows">${b.map((n,i)=>row(n,'R'+(i+1))).join('')}</ol>`:'<p class="none">Nobody on the bench.</p>'}</div>
+ </section><p class="foot">${esc(srv.name)}</p>`;
+}
+
+/* ---------- organiser views ---------- */
+const side=k=>playing().filter(n=>srv.teams[n]===k);
+function teamsText(){return `${srv.s.time} teams\n\n${T('b').name}\n${side('b').join('\n')||'-'}\n\n${T('n').name}\n${side('n').join('\n')||'-'}`}
+function orgView(){
+ if(!srv.isOrg)return `<section class="lock"><h1 style="font-size:30px;font-weight:800;font-stretch:80%">Organiser</h1>
+  <p class="lede">${sess?'You\'re signed in, but not as this game\'s organiser.':'Sign in with your organiser account to run this game.'}</p>
+  <div class="act"><a class="go p link" href="${here()}?org&back=${encodeURIComponent(SLUG)}">${sess?'Switch account':'Sign in'}</a></div></section>`;
+ const tabs=[['week','Week'],['teams','Teams'],['night','On the night'],['money','Money'],['players','Players'],['settings','Settings']];
+ return `<div class="sub" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-o="${k}" aria-selected="${ui.otab===k}">${l}</button>`).join('')}</div>${({week,teams,night,money,players,settings})[ui.otab]()}`;
+}
+function week(){
+ const p=playing(),s=srv.s,c=cap(),b=bench();
+ const msg=`${s.time}${s.venue?' at '+s.venue:''} is open. ${c} places at ${gbp(s.sub)} each. In or out here: ${link()}`;
+ const li=(n,lab)=>`<li class="line"><span style="width:28px;color:var(--soft);font-size:14px" class="num">${lab}</span><span class="n">${esc(n)}${mateOf(n)}</span><button class="del" data-kick="${esc(n)}" aria-label="Take ${esc(n)} off the sheet">${X}</button></li>`;
+ return `<section class="pane"><h1>${srv.open?(p.length>=c?'Full house':`${c-p.length} places to fill`):'Week closed'}</h1>
+  <p class="state ${srv.open?'on':''}">${srv.open?`Open · ${p.length} in, ${b.length} on the bench`:'Players can\'t sign up'}</p>
+  <div class="act">${srv.open?`<a class="go p link" href="${wa(msg)}" target="_blank" rel="noopener">${SEND}Tell the group</a><button class="go q" id="toggle">Close</button>`:`<button class="go p" id="toggle">Reopen</button>`}</div>
+  <div class="act"><button class="go q" id="copylink">Copy the game link</button></div>
+ </section>
+ <section class="sheet"><div class="sh"><h2>On the sheet</h2><span>Tap ✕ to take someone off</span></div>
+  <ul class="lst" style="margin-top:6px">${p.map((n,i)=>li(n,i+1)).join('')}${b.map((n,i)=>li(n,'R'+(i+1))).join('')}</ul>
+  ${!p.length?'<p class="none">Nobody in yet.</p>':''}
+ </section>
+ <section class="sheet"><div class="sh"><h2>Next week</h2></div>
+  <p class="lede">After the game, start a fresh week. It clears the sheet and opens sign-up. Anyone who played and hasn't been ticked as paid moves onto Money as owing${Object.keys(srv.guests).length?', with mates going on the tab of whoever brought them':''}.</p>
+  <div class="act"><button class="go ${ui.confirmWeek?'warn':'q'}" id="newweek">${ui.confirmWeek?'Tap again to start a fresh week':'Start a fresh week'}</button></div>
+ </section>`;
+}
+function teams(){
+ const p=playing(),pool=p.filter(n=>!srv.teams[n]),B=side('b'),N=side('n');
+ const col=k=>{const list=k==='b'?B:N;return `<div><h2>${sw(k)}${esc(T(k).name)}<span>${list.length}</span></h2>
+  <ol>${list.map(n=>`<li class="${n===ui.flash?'new':''}"><button data-unpick="${esc(n)}" aria-label="Move ${esc(n)} back to unpicked">${esc(n)}</button></li>`).join('')||'<li class="empty">Nobody yet</li>'}</ol></div>`};
+ const sb=k=>{const a=ui.pickFor===k,c=T(k).col;return `<button data-for="${k}" aria-pressed="${a}" style="${a?`background:${c};color:${on(c)};box-shadow:inset 0 0 0 1.5px var(--ink)`:''}">${sw(k)}${esc(T(k).name)}</button>`};
+ return `<section class="pane"><h1>Pick the sides</h1>
+  <p class="lede">${pool.length?'Choose a side, then tap names to add them. Tap a name in a team to send it back.':p.length?'Everyone\'s picked.':'Nobody in yet.'}</p>
+  ${pool.length?`<div class="side" role="group" aria-label="Adding to">${sb('b')}${sb('n')}</div>
+  <div class="pool">${pool.map(n=>`<button data-pick="${esc(n)}">${esc(n)}${srv.guests[n]?`<small>${esc(srv.guests[n])}'s mate</small>`:''}</button>`).join('')}</div>`:''}
+  <div class="cols">${col('b')}${col('n')}</div>
+  ${p.length?`<div class="act"><a class="go p link" href="${wa(teamsText())}" target="_blank" rel="noopener">${SEND}Send teams</a><button class="go q" id="copyteams">Copy</button></div>`:''}
+ </section>`;
+}
+function night(){
+ const p=playing(),sub=+srv.s.sub||0,due=p.length*sub,got=p.filter(n=>srv.paid[n]).length*sub;
+ const item=n=>{const o=(srv.bal||{})[payer(n)]||0;return `<li class="${srv.paid[n]?'paid':''}"><label><input type="checkbox" class="chk" data-pay="${esc(n)}" ${srv.paid[n]?'checked':''}><span>${esc(n)}</span>${!srv.paid[n]&&srv.claimed[n]?'<span class="claim">Says paid</span>':!srv.guests[n]&&o?`<span class="also">+${gbp(o)}</span>`:''}</label></li>`};
+ const col=k=>{const list=side(k);return `<div><h2>${sw(k)}${esc(T(k).name)}<span>${list.filter(n=>srv.paid[n]).length}/${list.length}</span></h2><ol>${list.map(item).join('')||'<li class="empty">No team picked</li>'}</ol></div>`};
+ const loose=p.filter(n=>!srv.teams[n]);
+ return `<section class="pane night"><h1>${esc(srv.s.time)}</h1>
+  <div class="total num">${gbp(got)}<span style="font-size:28px;color:var(--soft)"> of ${gbp(due)}</span></div>
+  <div class="prog" aria-hidden="true"><i style="width:${due?got/due*100:0}%"></i></div>
+  <p class="lede" style="margin-top:10px">Tick each player as you hand over the bib and take their ${gbp(sub)}. "Says paid" means they've paid by bank, so check it's arrived.</p>
+  <div class="cols">${col('b')}${col('n')}</div>
+  ${loose.length?`<div class="cols" style="grid-template-columns:1fr"><div><h2>Not on a team yet<span>${loose.filter(n=>srv.paid[n]).length}/${loose.length}</span></h2><ol>${loose.map(item).join('')}</ol></div></div>`:''}
+  ${p.some(n=>!srv.guests[n]&&(srv.bal||{})[n]>0)?'<p class="lede" style="margin-top:14px">Red figures are owed from earlier weeks. Settle those on Money.</p>':''}
+ </section>`;
+}
+function money(){
+ const p=playing(),un=p.filter(n=>!srv.paid[n]),sub=+srv.s.sub||0;
+ const o=Object.entries(srv.bal||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+ const old=o.reduce((a,[,v])=>a+ +v,0),t=old+un.length*sub;
+ return `<section class="pane"><h1>Who owes</h1>
+  <div class="total num ${t?'':'ok'}">${gbp(t)}</div><p class="lede">${t?'Outstanding, including this week':'Everyone\'s square.'}</p>
+  ${un.length?`<div class="sheet" style="margin-top:22px"><div class="sh"><h2>This week, not paid yet</h2><span class="num">${gbp(un.length*sub)}</span></div>
+   <ul class="lst" style="margin-top:6px">${un.map(n=>`<li class="line"><span class="n">${esc(n)}${mateOf(n)}</span>${srv.claimed[n]?'<span class="claim">Says paid</span>':`<span class="v">${gbp(sub)}</span>`}<button class="mini" data-paynow="${esc(n)}">Paid</button></li>`).join('')}</ul></div>`:''}
+  ${o.length?`<div class="sheet" style="margin-top:22px"><div class="sh"><h2>From earlier weeks</h2><span class="num">${gbp(old)}</span></div>
+   <ul class="lst" style="margin-top:6px">${o.map(([n,v])=>`<li class="line"><span class="n">${esc(n)}</span>${(srv.oldClaimed||{})[n]?'<span class="claim">Says paid</span>':''}<span class="v">${gbp(v)}</span><button class="mini" data-settle="${esc(n)}">Paid</button></li>`).join('')}</ul></div>`:''}
+ </section>`;
+}
+function players(){
+ const bl=srv.blocked||[];
+ return `<section class="pane"><h1>Players</h1><p class="lede">Anyone with the link can add their own name or bring a mate. "Free up" lets someone sign in on a new phone. Block takes them off and stops their name and phone signing up again.</p>
+  <ul class="lst">${srv.squad.map(n=>`<li class="line"><span class="n">${esc(n)}${(srv.onPhone||{})[n]?'':'<small>Not on a phone yet</small>'}</span>${(srv.bal||{})[n]>0?`<span class="v" style="color:var(--owe)">${gbp(srv.bal[n])}</span>`:''}${(srv.onPhone||{})[n]?`<button class="mini" data-free="${esc(n)}">Free up</button>`:''}<button class="mini" data-block="${esc(n)}">Block</button></li>`).join('')||'<li class="none">Nobody yet. Names appear as people add themselves.</li>'}</ul>
+  ${bl.length?`<div class="sheet" style="margin-top:22px;border:0"><div class="sh"><h2>Blocked</h2></div><ul class="lst" style="margin-top:6px">${bl.map(n=>`<li class="line"><span class="n" style="color:var(--soft)">${esc(n)}</span><button class="mini" data-unblock="${esc(n)}">Unblock</button></li>`).join('')}</ul></div>`:''}
+ </section>`;
+}
+function settings(){
+ const s=srv.s;
+ const team=k=>`<div class="tset"><label class="fld" style="margin-top:0"><span>${k==='b'?'First':'Second'} team's name</span><input id="tn-${k}" value="${esc(T(k).name)}" maxlength="16"></label>
+  <div class="sws" role="group" aria-label="${esc(T(k).name)} colour">${COLS.map(([l,c])=>`<button data-col="${k}" data-c="${c}" style="background:${c}" aria-pressed="${T(k).col===c}" aria-label="${l}"></button>`).join('')}</div></div>`;
+ return `<section class="pane"><h1>Settings</h1>
+  <p class="grp">The game</p>
+  <div class="two"><label class="fld"><span>Players a side</span><input id="side" type="number" inputmode="numeric" min="3" max="11" value="${s.side}"></label>
+  <label class="fld"><span>Sub per game, £</span><input id="sub" type="number" inputmode="decimal" min="0" step="0.5" value="${s.sub}"></label></div>
+  <label class="fld"><span>Day and time</span><input id="time" value="${esc(s.time)}"></label>
+  <label class="fld"><span>Pitch</span><input id="venue" value="${esc(s.venue)}"></label>
+  <p class="grp">Teams</p>${team('b')}${team('n')}
+  <p class="grp">How players pay you</p>
+  <p class="lede">Players see these in the app. Leave them blank for cash only.</p>
+  <label class="fld"><span>Monzo.me username, optional</span><input id="monzo" value="${esc(s.monzo)}" placeholder="For monzo.me/yourname" autocomplete="off"></label>
+  <label class="fld"><span>Name on the account</span><input id="bankName" value="${esc(s.bankName)}" autocomplete="off"></label>
+  <div class="two"><label class="fld"><span>Sort code</span><input id="sort" value="${esc(s.sort)}" inputmode="numeric" autocomplete="off"></label>
+  <label class="fld"><span>Account number</span><input id="acct" value="${esc(s.acct)}" inputmode="numeric" autocomplete="off"></label></div>
+  <p class="grp">Backup</p><p class="lede">Download everything for this game: players, sign-ups and payments.</p>
+  <div class="act"><button class="go q" id="export">Download a backup</button><a class="go q link" href="${here()}?org">My account</a></div>
+ </section>`;
+}
+
+function render(){
+ nav();
+ if(MODE!=='game')return;
+ if(!srv)return;
+ $('app').innerHTML=(ui.tab==='player'?sheetView():orgView())+(ui.err?`<p class="foot" style="color:var(--owe)">${esc(ui.err)}</p>`:'');
+ ui.flash='';
+ const f=document.querySelector('#newme,#newmate,#initial');if(f&&!typing())f.focus();
+}
+
+/* ---------- actions ---------- */
+async function act(fn,args,after){
+ if(ui.busy)return;ui.busy=true;document.body.classList.add('busy');
+ try{const r=await rpc(fn,Object.assign({p_slug:SLUG},args));ui.justActed=true;if(after)await after(r);await refresh(true)}
+ catch(e){toast(e.message);await refresh(true)}
+ finally{ui.busy=false;document.body.classList.remove('busy')}
+}
+const P=a=>Object.assign({p_device:DEV},a);
+const tell=(up,msg)=>up?`<a href="${wa(msg)}" target="_blank" rel="noopener">Tell ${esc(up)}</a>`:'';
+let ct,wt;
+
+async function claimNew(n){
+ await act('claim_name',P({p_name:n,p_existing:false}),r=>{
+  if(r.status==='exists'){ui.dupe=r.name;ui.dupeStep='ask';ui.dupeFor='me';ui.dupeMore=false;ui.adding=''}
+  else{ui.adding='';ui.draft='';toast(`Welcome, ${r.name}.`)}
+ });
+}
+async function claimExisting(n){
+ await act('claim_name',P({p_name:n,p_existing:true}),r=>{
+  if(r.status==='taken')toast(`${r.name} is already on someone else's phone. If that's you, ask the organiser to free it up.`,'',5000);
+  ui.dupe='';ui.dupeStep='';
+ });
+}
+
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t)return;const id=t.id,d=t.dataset;
+ if(id!=='bout'&&ui.confirm){ui.confirm=false;clearTimeout(ct)}
+ if(id!=='newweek'&&ui.confirmWeek){ui.confirmWeek=false;clearTimeout(wt)}
+ if(id==='retry')return refresh(true);
+ if(MODE!=='game')return pageClick(t);
+ if(id==='t-player'){ui.tab='player';render()}
+ else if(id==='t-org'){ui.tab='org';render()}
+ else if(id==='bin')act('join_game',P(),r=>toast(r.playing?'You\'re in. See you there.':'Full up, so you\'re on the bench.'));
+ else if(id==='bout'){if(!ui.confirm){ui.confirm=true;buzz();render();clearTimeout(ct);ct=setTimeout(()=>{ui.confirm=false;render()},3000)}else{ui.confirm=false;clearTimeout(ct);
+   act('drop_out',P({p_name:srv.me}),r=>{buzz();toast(r.up?`${r.up} moves up from the bench.`:'You\'re out.',tell(r.up,`${r.up}, you're in for ${srv.s.time}. ${srv.me} dropped out.`),r.up?8000:2800);setTimeout(()=>render(),31000)})}}
+ else if(d.undo)act('undo_drop',P({p_name:d.undo}),r=>{toast(`${d.undo} is back in at number ${r.pos}.`)});
+ else if(id==='gotit'){ui.banner=false;render()}
+ else if(id==='saveme'){const n=$('newme').value.trim();if(!n)return toast('Type your name first.');claimNew(n)}
+ else if(id==='cancelme'){ui.adding='';ui.draft='';render()}
+ else if(id==='dupeme')claimExisting(ui.dupe);
+ else if(id==='dupenew'){ui.dupeStep='init';render()}
+ else if(id==='cancelinit'){ui.dupe='';ui.dupeStep='';ui.dupeMore=false;render()}
+ else if(id==='saveinit'){const raw=($('initial').value||'').replace(/[^\p{L}]/gu,'').slice(0,3);if(!raw)return toast('Type a letter first.');
+   const f=ui.dupe.split(' ')[0],k=f[0].toUpperCase()+f.slice(1)+' '+raw[0].toUpperCase()+raw.slice(1).toLowerCase();
+   if(ui.dupeFor==='mate')act('bring_mate',P({p_name:k}),r=>{if(r.status==='exists'){ui.dupeMore=true}else{ui.dupe='';ui.dupeStep='';ui.dupeMore=false;ui.adding='';ui.draft='';toast(r.playing?`${r.name} is in.`:`${r.name} is on the bench.`)}});
+   else act('claim_name',P({p_name:k,p_existing:false}),r=>{if(r.status==='exists'){ui.dupeMore=true}else{ui.dupe='';ui.dupeStep='';ui.dupeMore=false;toast(`Welcome, ${r.name}.`)}})}
+ else if(id==='notme')act('release_name',P(),()=>{ls.set('bibs.pos.'+SLUG,null)});
+ else if(id==='bring'){ui.adding='mate';ui.draft='';render()}
+ else if(id==='savemate'){const n=$('newmate').value.trim();if(!n)return toast('Type their name first.');
+   act('bring_mate',P({p_name:n}),r=>{if(r.status==='exists'){ui.dupe=r.name;ui.dupeFor='mate';ui.dupeStep='init';ui.dupeMore=false;ui.adding=''}else{ui.adding='';ui.draft='';toast(r.playing?`${r.name} is in.`:`${r.name} is on the bench.`)}})}
+ else if(d.unmate)act('drop_out',P({p_name:d.unmate}),r=>{toast(r.up?`${d.unmate} is off. ${r.up} moves up from the bench.`:`${d.unmate} is off.`,tell(r.up,`${r.up}, you're in for ${srv.s.time}.`),r.up?8000:2800);setTimeout(()=>render(),31000)});
+ else if(id==='claim')act('claim_paid',P(),()=>toast('Thanks. The organiser will tick you off once it arrives.'));
+ else if(id==='copybank'){const s=srv.s;copy(`${s.bankName}\nSort code ${s.sort}\nAccount ${s.acct}\nReference ${ref(srv.me)}`,'Bank details copied.')}
+ /* organiser */
+ else if(d.o){ui.otab=d.o;render()}
+ else if(id==='toggle')act('org_set_open',{p_open:!srv.open});
+ else if(id==='copylink')copy(link(),'Game link copied.');
+ else if(id==='newweek'){if(!ui.confirmWeek){ui.confirmWeek=true;render();clearTimeout(wt);wt=setTimeout(()=>{ui.confirmWeek=false;render()},4000)}else{ui.confirmWeek=false;act('org_new_week',{},()=>toast('Fresh week open. Tell the group.'))}}
+ else if(d.kick)act('org_remove',{p_name:d.kick},r=>toast(r.up?`${d.kick} is off. ${r.up} moves up from the bench.`:`${d.kick} is off the sheet.`,tell(r.up,`${r.up}, you're in for ${srv.s.time}.`),r.up?8000:2800));
+ else if(id==='copyteams')copy(teamsText(),'Teams copied.');
+ else if(d.for){ui.pickFor=d.for;render()}
+ else if(d.pick){srv.teams[d.pick]=ui.pickFor;ui.flash=d.pick;buzz();render();act('org_team',{p_name:d.pick,p_team:ui.pickFor})}
+ else if(d.unpick){delete srv.teams[d.unpick];buzz();render();act('org_team',{p_name:d.unpick,p_team:null})}
+ else if(d.paynow)act('org_paid',{p_name:d.paynow,p_paid:true},()=>toast(`${d.paynow} has paid.`));
+ else if(d.settle)act('org_settle',{p_name:d.settle},()=>toast(`${d.settle} is square.`));
+ else if(d.free)act('org_free_name',{p_name:d.free},()=>toast(`${d.free} can now sign in on a new phone.`));
+ else if(d.block)act('org_block',{p_name:d.block},()=>toast(`${d.block} is blocked and off the sheet.`));
+ else if(d.unblock)act('org_unblock',{p_name:d.unblock},()=>toast(`${d.unblock} can sign up again.`));
+ else if(d.col)act('org_settings',{p_settings:{t:{[d.col]:{col:d.c}}}});
+ else if(id==='export')act('org_export',{},r=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(r,null,1)],{type:'application/json'}));a.download=`bibs-backup-${new Date().toLocaleDateString('en-GB').replace(/\//g,'-')}.json`;document.body.appendChild(a);a.click();a.remove();toast('Backup downloaded.')});
+});
+document.addEventListener('change',e=>{
+ if(MODE!=='game')return;
+ const t=e.target;
+ if(t.id==='me'){if(t.value==='__new'){ui.adding='me';ui.draft='';render()}else if(t.value)claimExisting(t.value)}
+ else if(t.dataset.pay){const n=t.dataset.pay;srv.paid[n]=t.checked||undefined;if(!t.checked)delete srv.paid[n];buzz();render();act('org_paid',{p_name:n,p_paid:t.checked})}
+ else if(t.id==='side'||t.id==='sub'){const v=parseFloat(t.value);if(!isNaN(v))act('org_settings',{p_settings:{[t.id]:v}})}
+ else if(['time','venue','monzo','bankName','sort','acct'].includes(t.id)){
+   if(t.id==='sort'){const d=t.value.replace(/\D/g,'');if(d&&d.length!==6)toast('A sort code is 6 digits.')}
+   if(t.id==='acct'){const d=t.value.replace(/\D/g,'');if(d&&d.length!==8)toast('An account number is 8 digits.')}
+   act('org_settings',{p_settings:{[t.id]:t.value}})}
+ else if(t.id==='tn-b'||t.id==='tn-n')act('org_settings',{p_settings:{t:{[t.id.slice(3)]:{name:t.value}}}});
+});
+document.addEventListener('input',e=>{if(e.target.id==='newme'||e.target.id==='newmate')ui.draft=e.target.value});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&ui.adding){ui.adding='';render();return}
+ if(e.key!=='Enter')return;
+ const m={newme:'saveme',newmate:'savemate',initial:'saveinit',email:'signin',password:'signin',code:'redeem',ownercode:'ownerclaim',gname:'newgame',newpw:'setpw'}[e.target.id];
+ if(m&&$(m)){e.preventDefault();$(m).click()}
+});
+
+/* ---------- organiser / owner pages ---------- */
+let acct={view:'signin',groups:null,owner:false,ownerState:null};
+function authForm(title,lede){
+ const up=acct.view==='signup';
+ return `<section class="lock"><h1 style="font-size:34px;font-weight:800;font-stretch:80%">${title}</h1><p class="lede">${lede}</p>
+  <label class="fld"><span>Email</span><input id="email" type="email" autocomplete="email" inputmode="email"></label>
+  <label class="fld"><span>Password${up?', at least 8 characters':''}</span><input id="password" type="password" autocomplete="${up?'new-password':'current-password'}"></label>
+  <div class="act"><button class="go p" id="signin">${up?'Create account':'Sign in'}</button></div>
+  <button class="txt" id="swap">${up?'I already have an account':'New here? Create an account'}</button>
+  ${up?'':'<button class="txt" id="forgot" style="display:block">Forgotten your password?</button>'}
+ </section>`;
+}
+async function loadAccount(){
+ if(!sess){acct.groups=null;return pageRender()}
+ try{const r=await rpc('my_groups');acct.groups=r.groups;acct.owner=r.owner;
+  if(MODE==='owner'&&acct.owner)acct.ownerState=await rpc('owner_state');
+ }catch(e){toast(e.message)}
+ pageRender();
+}
+function pageRender(){
+ nav();
+ if(recovery){$('app').innerHTML=`<section class="lock"><h1 style="font-size:34px;font-weight:800;font-stretch:80%">New password</h1><p class="lede">Choose a new password for your account.</p>
+  <label class="fld"><span>New password, at least 8 characters</span><input id="newpw" type="password" autocomplete="new-password"></label><div class="act"><button class="go p" id="setpw">Save password</button></div></section>`;return}
+ const back=Q.get('back');
+ if(MODE==='org'){
+  if(!sess){$('app').innerHTML=authForm('Organiser','Sign in to run your game. To set up a new game, you need an invite code from the Bibs owner.');return}
+  if(!acct.groups){$('app').innerHTML='<section class="lock"><p class="lede">Loading…</p></section>';return}
+  $('app').innerHTML=`<section class="pane"><h1>Your games</h1><p class="lede">Signed in as ${esc(sess.email||'organiser')}.</p>
+   <ul class="lst">${acct.groups.map(g=>`<li class="line"><span class="n">${esc(g.name)}${g.active?'':'<small>Suspended by the Bibs owner</small>'}</span>${g.active?`<a class="mini link" style="display:inline-flex;align-items:center" href="${here()}?g=${encodeURIComponent(g.slug)}">Open</a>`:''}</li>`).join('')||'<li class="none">No games yet. Enter your invite code below.</li>'}</ul>
+   <p class="grp">Got an invite code?</p>
+   <div class="inl"><input id="code" placeholder="8-character code" autocapitalize="characters" autocomplete="off" aria-label="Invite code"><button class="go p" id="redeem">Use code</button></div>
+   ${acct.owner?`<div class="act"><a class="go q link" href="${here()}?owner">Owner page</a></div>`:''}
+   <div class="act"><button class="go q" id="signout">Sign out</button></div></section>`;
+  if(back&&acct.groups.some(g=>g.slug===back&&g.active))location.replace(here()+'?g='+encodeURIComponent(back));
+  return;
+ }
+ /* owner */
+ if(!sess){$('app').innerHTML=authForm('Bibs owner','Sign in to manage games and organisers.');return}
+ if(!acct.groups){$('app').innerHTML='<section class="lock"><p class="lede">Loading…</p></section>';return}
+ if(!acct.owner){$('app').innerHTML=`<section class="lock"><h1 style="font-size:34px;font-weight:800;font-stretch:80%">Claim Bibs</h1><p class="lede">Enter the one-time owner code from the database setup. This only works once.</p>
+  <div class="inl"><input id="ownercode" autocapitalize="characters" autocomplete="off" aria-label="Owner code"><button class="go p" id="ownerclaim">Claim</button></div>
+  <div class="act"><button class="go q" id="signout">Sign out</button></div></section>`;return}
+ const gs=acct.ownerState||[];
+ $('app').innerHTML=`<section class="pane"><h1>Bibs owner</h1><p class="lede">${gs.length} ${gs.length===1?'game':'games'} · signed in as ${esc(sess.email||'')}</p>
+  <p class="grp">New game</p>
+  <div class="inl"><input id="gname" placeholder="e.g. Friday Football" aria-label="Game name" maxlength="40"><button class="go p" id="newgame">Create</button></div>
+  ${gs.map(g=>`<div class="sheet" style="margin-top:24px"><div class="sh"><h2 style="font-size:19px">${esc(g.name)}</h2><span>${g.players} players${g.active?'':' · suspended'}</span></div>
+   <div class="act" style="margin-top:8px"><a class="go s link" href="${here()}?g=${encodeURIComponent(g.slug)}">Open</a><button class="go q" data-copy="${esc(here()+'?g='+g.slug)}">Copy link</button></div>
+   <ul class="lst">
+    <li class="line"><span class="n">Invite code<small>For a new organiser. Works once.</small></span><b class="num" style="letter-spacing:.08em">${esc(g.invite)}</b><button class="mini" data-copy="${esc(g.invite)}">Copy</button><button class="mini" data-newcode="${g.id}">New</button></li>
+    ${g.organisers.map(o=>`<li class="line"><span class="n">${esc(o.email)}<small>${o.active?'Organiser':'Suspended'}</small></span><button class="mini" data-orgact="${g.id}|${o.id}|${!o.active}">${o.active?'Suspend':'Restore'}</button></li>`).join('')||'<li class="none">No organisers yet.</li>'}
+    <li class="line"><span class="n">Whole game<small>${g.active?'Players can use it':'Players see "not running"'}</small></span><button class="mini" data-gact="${g.id}|${!g.active}">${g.active?'Suspend game':'Restore game'}</button></li>
+   </ul></div>`).join('')}
+  <div class="act" style="margin-top:28px"><a class="go q link" href="${here()}?org">Organiser page</a><button class="go q" id="signout">Sign out</button></div></section>`;
+}
+async function pageAct(f){if(acct.busy)return;acct.busy=true;document.body.classList.add('busy');try{await f()}catch(e){toast(e.message)}finally{acct.busy=false;document.body.classList.remove('busy')}}
+function pageClick(t){
+ const id=t.id,d=t.dataset;
+ if(id==='swap'){acct.view=acct.view==='signup'?'signin':'signup';pageRender()}
+ else if(id==='signin')pageAct(async()=>{
+  const email=$('email').value.trim(),pw=$('password').value;if(!email||!pw)return toast('Enter your email and password.');
+  if(acct.view==='signup'){
+   const j=await raw('/auth/v1/signup?redirect_to='+encodeURIComponent(location.href.split('#')[0]),{email,password:pw},'POST',false);
+   if(saveAuth(j)){sess.email=email;ls.set('bibs.session',sess);await loadAccount()}
+   else{$('app').innerHTML=`<section class="lock"><h1 style="font-size:34px;font-weight:800;font-stretch:80%">Check your email</h1><p class="lede">We've sent a link to ${esc(email)}. Tap it to confirm your account, then sign in here.</p><div class="act"><button class="go q" id="swap">Back to sign in</button></div></section>`;acct.view='signup'}
+  }else{
+   const j=await raw('/auth/v1/token?grant_type=password',{email,password:pw},'POST',false);saveAuth(j);sess.email=email;ls.set('bibs.session',sess);await loadAccount();
+  }
+ });
+ else if(id==='forgot')pageAct(async()=>{const email=$('email').value.trim();if(!email)return toast('Type your email first.');
+   await raw('/auth/v1/recover?redirect_to='+encodeURIComponent(location.href.split('#')[0]),{email},'POST',false);toast('If that email has an account, a reset link is on its way.','',4500)});
+ else if(id==='setpw')pageAct(async()=>{const pw=$('newpw').value;if(pw.length<8)return toast('Use at least 8 characters.');
+   const u=await raw('/auth/v1/user',{password:pw},'PUT');recovery=false;if(u&&u.email){sess.email=u.email;ls.set('bibs.session',sess)}toast('Password saved.');await loadAccount()});
+ else if(id==='signout')pageAct(async()=>{try{await raw('/auth/v1/logout',{},'POST')}catch(e){}setSess(null);acct.groups=null;acct.owner=false;pageRender()});
+ else if(id==='redeem')pageAct(async()=>{const c=$('code').value.trim();if(!c)return toast('Type the code first.');const r=await rpc('org_redeem',{p_code:c});toast(`You're now the organiser of ${r.name}.`);location.href=here()+'?g='+encodeURIComponent(r.slug)});
+ else if(id==='ownerclaim')pageAct(async()=>{const c=$('ownercode').value.trim();if(!c)return toast('Type the code first.');await rpc('owner_claim',{p_code:c});toast('You\'re the Bibs owner.');await loadAccount()});
+ else if(id==='newgame')pageAct(async()=>{const n=$('gname').value.trim();if(!n)return toast('Give the game a name.');await rpc('owner_create_group',{p_name:n});toast(`${n} created. Give the invite code to its organiser.`,'',4500);await loadAccount()});
+ else if(d.copy)copy(d.copy,'Copied.');
+ else if(d.newcode)pageAct(async()=>{await rpc('owner_new_invite',{p_group:d.newcode});toast('New invite code made. The old one no longer works.');await loadAccount()});
+ else if(d.orgact)pageAct(async()=>{const [g,u,a]=d.orgact.split('|');await rpc('owner_organiser_active',{p_group:g,p_user:u,p_active:a==='true'});toast(a==='true'?'Organiser restored.':'Organiser suspended. They can no longer run the game.');await loadAccount()});
+ else if(d.gact)pageAct(async()=>{const [g,a]=d.gact.split('|');await rpc('owner_group_active',{p_group:g,p_active:a==='true'});toast(a==='true'?'Game restored.':'Game suspended.');await loadAccount()});
+}
+
+/* ---------- start ---------- */
+if(MODE==='game'){
+ refresh(true);
+ setInterval(()=>{if(document.visibilityState==='visible'&&!ui.busy)refresh(false)},10000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh(false)});
+}else loadAccount();
+}
+</script>
+</body>
+</html>
