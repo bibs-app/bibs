@@ -91,8 +91,12 @@ button{cursor:pointer;border:0;background:none;padding:0;-webkit-tap-highlight-c
 </style>
 
 <style>
-.sub{display:flex;gap:6px;padding:18px 0 4px;overflow-x:auto}
-.sub button{flex:none;min-height:40px;padding:0 14px;border-radius:8px;font-size:15px;font-weight:500;color:var(--soft);white-space:nowrap}
+.sub{display:flex;gap:2px;padding:18px 20px 4px;margin:0 -20px;overflow-x:auto;scrollbar-width:none;scroll-padding-inline:20px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}
+.sub::-webkit-scrollbar{display:none}
+.sub.mid{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent)}
+.sub.end{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px);mask-image:linear-gradient(90deg,transparent,#000 44px)}
+.sub.all{-webkit-mask-image:none;mask-image:none}
+.sub button{flex:none;min-height:40px;padding:0 12px;border-radius:8px;font-size:15px;font-weight:500;color:var(--soft);white-space:nowrap}
 .sub button[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .pane{padding:18px 0 8px}
 .pane h1{font-size:30px;font-weight:800;font-stretch:80%;line-height:1.05;letter-spacing:-.015em}
@@ -453,12 +457,19 @@ function settings(){
  </section>`;
 }
 
+function fade(s){if(!s)return;const max=s.scrollWidth-s.clientWidth;s.classList.toggle('all',max<=2);s.classList.toggle('end',max>2&&s.scrollLeft>=max-2);s.classList.toggle('mid',max>2&&s.scrollLeft>2&&s.scrollLeft<max-2)}
+let subX=0;
+document.addEventListener('scroll',e=>{if(e.target.classList&&e.target.classList.contains('sub')){subX=e.target.scrollLeft;fade(e.target)}},true);
+addEventListener('resize',()=>fade(document.querySelector('.sub')));
 function render(){
  nav();
  if(MODE!=='game')return;
  if(!srv)return;
+ const old=document.querySelector('.sub');if(old)subX=old.scrollLeft;
  $('app').innerHTML=(ui.tab==='player'?sheetView():orgView())+(ui.err?`<p class="foot" style="color:var(--owe)">${esc(ui.err)}</p>`:'');
  ui.flash='';
+ const s=document.querySelector('.sub');
+ if(s){s.scrollLeft=subX;const a=s.querySelector('[aria-selected=true]');if(a){const l=a.offsetLeft-20,r=a.offsetLeft+a.offsetWidth+20-s.clientWidth;if(s.scrollLeft>l)s.scrollLeft=l;else if(s.scrollLeft<r)s.scrollLeft=r}subX=s.scrollLeft;fade(s)}
  const f=document.querySelector('#newme,#newmate,#initial');if(f&&!typing())f.focus();
 }
 
