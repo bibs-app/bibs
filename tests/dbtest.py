@@ -192,5 +192,22 @@ call('anon','claim_paid',slug,D('nrA'));ok("Old debt says paid",call('authentica
 call('authenticated','org_not_received',slug,'Payer',uid=jack)
 ok("Old debt not received: player told",call('anon','get_state',slug,D('nrA'))['declined'] is True and 'Payer' not in call('authenticated','get_state',slug,D('jack'),uid=jack)['oldClaimed'])
 call('authenticated','org_settle',slug,'Payer',uid=jack);ok("Settling clears the notice",call('anon','get_state',slug,D('nrA'))['declined'] is False)
+
+# ---------- part payments ----------
+call('anon','claim_name',slug,D('pp'),'Parts',False)
+for w in range(2):
+    call('anon','join_game',slug,D('pp'));call('authenticated','org_new_week',slug,uid=jack)
+o=call('authenticated','get_state',slug,D('jack'),uid=jack);ok("Two unpaid weeks owed",o['bal'].get('Parts')==18,o['bal'].get('Parts'))
+r=call('anon','org_settle_amount',slug,'Parts',9,expect_err=True);ok("Players can't record payments",r[0]=='ERR')
+call('anon','claim_paid',slug,D('pp'))
+r=call('authenticated','org_settle_amount',slug,'Parts',9,uid=jack);ok("One sub recorded, £9 left",float(r['left'])==9,r)
+s=call('anon','get_state',slug,D('pp'));ok("Player now sees £9 owed and claim cleared",float(s['myBal'])==9 and not s['myOldClaimed'])
+r=call('authenticated','org_settle_amount',slug,'Parts',20,uid=jack,expect_err=True);ok("Can't record more than owed",r[0]=='ERR' and 'only owes' in r[1],r)
+r=call('authenticated','org_settle_amount',slug,'Parts',0,uid=jack,expect_err=True);ok("Can't record £0",r[0]=='ERR')
+r=call('authenticated','org_settle_amount',slug,'Parts',4.5,uid=jack);ok("Odd amount recorded",float(r['left'])==4.5,r)
+r=call('authenticated','org_settle_amount',slug,'Parts',4.5,uid=jack);ok("Last bit clears it",float(r['left'])==0)
+ok("Square: gone from Money",'Parts' not in call('authenticated','get_state',slug,D('jack'),uid=jack)['bal'])
+r=call('authenticated','org_settle_amount',slug,'Parts',1,uid=jack,expect_err=True);ok("Nothing owed: refused",r[0]=='ERR')
+cur.execute("select note from ledger l join players p on p.id=l.player_id where p.name='Parts' order by l.id");ok("Ledger keeps each payment",[x[0] for x in cur.fetchall()]==['Unpaid sub','Unpaid sub','Part payment','Part payment','Paid'])
 for r in res:print(*r)
 print(sum(r[0]=='PASS' for r in res),'/',len(res))
