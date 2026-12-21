@@ -196,7 +196,7 @@ button{cursor:pointer;border:0;background:none;padding:0;-webkit-tap-highlight-c
 .tset{padding:18px 0;border-bottom:1px solid var(--rule)}
 .grp{font-size:13px;font-weight:600;color:var(--soft);margin-top:28px}
 body.busy{cursor:progress}body.busy #app button,body.busy #app input{pointer-events:none}
-.link{text-decoration:none}a.go,a.mini{color:inherit}a.go.p{color:var(--visink)}
+.link{text-decoration:none}.cols li .nr{width:auto;min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:0}.cols li label .claim{margin-left:auto}.nrw{padding:0 0 10px 36px;margin-top:-6px}.cols:not([style]) li label .claim{font-size:11px}.cols li label span:not(.claim):not(.also){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.banner .inl input{background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--rule)}.banner .inl input:focus{box-shadow:inset 0 0 0 2px var(--ink)}.nr{min-height:36px;padding:0 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--owe);box-shadow:inset 0 0 0 1.5px currentColor;white-space:nowrap;flex:none}a.go,a.mini{color:inherit}a.go.p{color:var(--visink)}
 </style>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -267,7 +267,7 @@ let recovery=false;
 })();
 
 /* ---------- game page ---------- */
-let srv=null,ui={tab:'player',otab:'week',adding:'',draft:'',dupe:'',dupeStep:'',dupeFor:'',dupeMore:false,confirm:false,confirmWeek:false,pickFor:'b',flash:'',banner:false,busy:false,err:''},skew=0,lastShare='';
+let srv=null,ui={tab:'player',otab:'week',adding:'',draft:'',dupe:'',dupeStep:'',dupeFor:'',dupeMore:false,confirm:false,confirmWeek:false,pickFor:'b',flash:'',banner:false,busy:false,err:'',pinFor:'',pinEdit:false},skew=0,lastShare='';
 const cap=()=>(srv.s.side||9)*2;
 const playing=()=>srv.ins.slice(0,cap());
 const bench=()=>srv.ins.slice(cap());
@@ -304,11 +304,12 @@ function payBlock(due,me){
  const s=srv.s;if(!due)return '';
  const has=s.monzo||(s.sort&&s.acct);
  if(!has)return `<div class="pay"><p class="lede">Pay ${gbp(due)} cash on the night.</p></div>`;
- const claimed=Object.keys(srv.claimed).some(n=>n===me||srv.guests[n]===me)||srv.myOldClaimed;
+ const p=playing(),claimed=[me,...srv.ins.filter(n=>srv.guests[n]===me)].filter(n=>p.includes(n)&&!srv.paid[n]).some(n=>srv.claimed[n])||(srv.myBal>0&&srv.myOldClaimed);
  return `<div class="pay"><div class="sh"><h2>Pay ${gbp(due)}</h2><span>${claimed?'Waiting for the organiser to check':''}</span></div>
   ${s.sort&&s.acct?`<p class="bank">${esc(s.bankName||'Organiser')}<br>${esc(s.sort)} · ${esc(s.acct)}<br>Reference: ${esc(ref(me))}</p>`:''}
   <div class="act">${s.monzo?`<a class="go p link" href="https://monzo.me/${encodeURIComponent(s.monzo)}/${Number(due).toFixed(2)}?d=${encodeURIComponent(ref(me))}" target="_blank" rel="noopener">Pay with Monzo.me</a>`:''}
   ${s.sort&&s.acct?`<button class="go ${s.monzo?'q':'s'}" id="copybank">Copy details</button>`:''}</div>
+  ${srv.declined?'<p class="owe" style="margin-top:12px">The organiser hasn\'t received your payment yet. Check it went through, then tap I\'ve paid again.</p>':''}
   ${claimed?'':`<button class="txt" id="claim">I've paid</button>`}
  </div>`;
 }
@@ -333,7 +334,8 @@ function sheetView(){
  const old=me?(+srv.myBal||0):0;
  const banner=ui.banner&&me&&pos>=0&&pos<c?`<div class="banner" role="status"><div><b>You're in!</b><p>Someone dropped out, so you've moved up from the bench.</p></div><button id="gotit" aria-label="Dismiss">${X}</button></div>`:'';
  let pick;
- if(ui.dupe&&ui.dupeStep==='ask')pick=`<div class="banner" style="background:var(--well);color:var(--ink)"><div><b>There's already a ${esc(ui.dupe)}</b><p>Is that you, or are you a different ${esc(ui.dupe)}?</p><div class="act" style="margin-top:12px"><button class="go p" id="dupeme">That's me</button><button class="go q" id="dupenew">Different person</button></div></div></div>`;
+ if(ui.pinFor)pick=`<div class="banner" style="background:var(--well);color:var(--ink)"><div><b>Enter ${esc(ui.pinFor)}'s PIN</b><p>${esc(ui.pinFor)} is signed in somewhere else. Enter the 4-digit PIN to use Bibs here too.</p><div class="inl"><input id="pin4" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="PIN" style="max-width:140px;letter-spacing:.4em"><button class="go p" id="usepin">Sign in</button><button class="go q" id="cancelpin">Not me</button></div><p style="margin-top:10px">Forgotten it? Ask the organiser to free up your name.</p></div></div>`;
+ else if(ui.dupe&&ui.dupeStep==='ask')pick=`<div class="banner" style="background:var(--well);color:var(--ink)"><div><b>There's already a ${esc(ui.dupe)}</b><p>Is that you, or are you a different ${esc(ui.dupe)}?</p><div class="act" style="margin-top:12px"><button class="go p" id="dupeme">That's me</button><button class="go q" id="dupenew">Different person</button></div></div></div>`;
  else if(ui.dupe&&ui.dupeStep==='init'){const m=ui.dupeFor==='mate',f=ui.dupe.split(' ')[0];pick=`<div class="banner" style="background:var(--well);color:var(--ink)"><div><b>${m?`There's already a ${esc(f)}`:'Add your surname initial'}</b><p>${m?`What's your mate's surname initial? They'll show as ${esc(f)} plus the initial.`:`So everyone can tell you apart, you'll show as ${esc(f)} plus your initial.`}${ui.dupeMore?' That one\'s taken too, so add another letter.':''}</p><div class="inl"><input id="initial" maxlength="3" autocapitalize="characters" autocomplete="off" aria-label="Surname initial" placeholder="${ui.dupeMore?'e.g. Br':'e.g. B'}" style="max-width:120px"><button class="go p" id="saveinit">Done</button><button class="go q" id="cancelinit">Cancel</button></div></div></div>`}
  else if(ui.adding==='me')pick=`<div class="inl"><input id="newme" placeholder="Your name" autocomplete="given-name" aria-label="Your name" value="${esc(ui.draft)}"><button class="go p" id="saveme">Add me</button></div><button class="txt" id="cancelme">Back to the list</button>`;
  else if(me)pick=`<div class="who"><span class="lede" style="margin:0">Playing as</span><span style="display:flex;align-items:center;gap:14px"><b style="font-size:17px">${esc(me)}</b><button class="txt" style="margin:0;font-weight:500;color:var(--soft)" id="notme">Not you?</button></span></div>`;
@@ -351,8 +353,11 @@ function sheetView(){
   if(mu.length)act+=mu.map(u=>`<div class="banner" style="background:var(--well);color:var(--ink)"><div><b>${esc(u.name)} taken off</b><p>Changed your mind? You can put them back for a few seconds.</p><div class="act" style="margin-top:12px"><button class="go q" data-undo="${esc(u.name)}">Put ${esc(u.name)} back</button></div></div></div>`).join('');
  }
  const owe=old>0?`<p class="owe">You also owe ${gbp(old)} from before.</p>`:'';
+ let pinBox='';
+ if(me&&!ui.pinFor&&('hasPin' in srv)&&(ui.pinEdit||(!srv.hasPin&&!ls.get('bibs.pinskip.'+SLUG))))pinBox=`<div class="banner" style="background:var(--well);color:var(--ink)"><div><b>${srv.hasPin?'Change your PIN':'Set a PIN'}</b><p>${srv.hasPin?'Pick a new 4-digit PIN.':'Use Bibs in another app or on a new phone? Set a 4-digit PIN and you can sign straight in there.'}</p><div class="inl"><input id="newpin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="New PIN" style="max-width:140px;letter-spacing:.4em"><button class="go p" id="savepin">Save</button><button class="go q" id="skippin">${srv.hasPin?'Cancel':'Not now'}</button></div></div></div>`;
+ else if(me&&srv.hasPin)pinBox=`<button class="txt" id="editpin" style="color:var(--soft);font-weight:500">Change PIN</button>`;
  const row=(n,lab)=>n?`<li class="${n===me?'me':''} ${n===ui.flash?'new':''}"><em>${lab}</em><span>${esc(n)}${mateOf(n)}</span></li>`:`<li class="e"><em>${lab}</em>—</li>`;
- return hero+`<section class="you">${pick}${banner}<p class="status">${head}<small>${sub}</small></p>${act}${owe}${me?payBlock(tonight+Math.max(old,0),me):''}</section>
+ return hero+`<section class="you">${pick}${banner}${ui.pinFor?'':`<p class="status">${head}<small>${sub}</small></p>`}${act}${owe}${me?payBlock(tonight+Math.max(old,0),me):''}${pinBox}</section>
  <section class="sheet">
   <div class="sh"><h2>Team sheet</h2><span class="num">${p.length} of ${c}</span></div>
   <ol class="rows">${[...Array(c)].map((_,i)=>row(p[i],i+1)).join('')}</ol>
@@ -404,13 +409,13 @@ function teams(){
 }
 function night(){
  const p=playing(),sub=+srv.s.sub||0,due=p.length*sub,got=p.filter(n=>srv.paid[n]).length*sub;
- const item=n=>{const o=(srv.bal||{})[payer(n)]||0;return `<li class="${srv.paid[n]?'paid':''}"><label><input type="checkbox" class="chk" data-pay="${esc(n)}" ${srv.paid[n]?'checked':''}><span>${esc(n)}</span>${!srv.paid[n]&&srv.claimed[n]?'<span class="claim">Says paid</span>':!srv.guests[n]&&o?`<span class="also">+${gbp(o)}</span>`:''}</label></li>`};
+ const item=n=>{const o=(srv.bal||{})[payer(n)]||0,cl=!srv.paid[n]&&srv.claimed[n];return `<li class="${srv.paid[n]?'paid':''}"><label><input type="checkbox" class="chk" data-pay="${esc(n)}" ${srv.paid[n]?'checked':''}><span>${esc(n)}</span>${cl?'<span class="claim">Says paid</span>':!srv.guests[n]&&o?`<span class="also">+${gbp(o)}</span>`:''}</label>${cl?`<div class="nrw"><button class="nr" data-nr="${esc(n)}" aria-label="${esc(n)}'s payment not received">Not received</button></div>`:''}</li>`};
  const col=k=>{const list=side(k);return `<div><h2>${sw(k)}${esc(T(k).name)}<span>${list.filter(n=>srv.paid[n]).length}/${list.length}</span></h2><ol>${list.map(item).join('')||'<li class="empty">No team picked</li>'}</ol></div>`};
  const loose=p.filter(n=>!srv.teams[n]);
  return `<section class="pane night"><h1>${esc(srv.s.time)}</h1>
   <div class="total num">${gbp(got)}<span style="font-size:28px;color:var(--soft)"> of ${gbp(due)}</span></div>
   <div class="prog" aria-hidden="true"><i style="width:${due?got/due*100:0}%"></i></div>
-  <p class="lede" style="margin-top:10px">Tick each player as you hand over the bib and take their ${gbp(sub)}. "Says paid" means they've paid by bank, so check it's arrived.</p>
+  <p class="lede" style="margin-top:10px">Tick each player as you hand over the bib and take their ${gbp(sub)}. "Says paid" means they've paid by bank. Tick them once it's arrived, or tap Not received and they'll be asked to check.</p>
   <div class="cols">${col('b')}${col('n')}</div>
   ${loose.length?`<div class="cols" style="grid-template-columns:1fr"><div><h2>Not on a team yet<span>${loose.filter(n=>srv.paid[n]).length}/${loose.length}</span></h2><ol>${loose.map(item).join('')}</ol></div></div>`:''}
   ${p.some(n=>!srv.guests[n]&&(srv.bal||{})[n]>0)?'<p class="lede" style="margin-top:14px">Red figures are owed from earlier weeks. Settle those on Money.</p>':''}
@@ -423,14 +428,14 @@ function money(){
  return `<section class="pane"><h1>Who owes</h1>
   <div class="total num ${t?'':'ok'}">${gbp(t)}</div><p class="lede">${t?'Outstanding, including this week':'Everyone\'s square.'}</p>
   ${un.length?`<div class="sheet" style="margin-top:22px"><div class="sh"><h2>This week, not paid yet</h2><span class="num">${gbp(un.length*sub)}</span></div>
-   <ul class="lst" style="margin-top:6px">${un.map(n=>`<li class="line"><span class="n">${esc(n)}${mateOf(n)}</span>${srv.claimed[n]?'<span class="claim">Says paid</span>':`<span class="v">${gbp(sub)}</span>`}<button class="mini" data-paynow="${esc(n)}">Paid</button></li>`).join('')}</ul></div>`:''}
+   <ul class="lst" style="margin-top:6px">${un.map(n=>`<li class="line"><span class="n">${esc(n)}${mateOf(n)}</span>${srv.claimed[n]?'<span class="claim">Says paid</span>':`<span class="v">${gbp(sub)}</span>`}${srv.claimed[n]?`<button class="nr" data-nr="${esc(n)}">Not received</button>`:''}<button class="mini" data-paynow="${esc(n)}">Paid</button></li>`).join('')}</ul></div>`:''}
   ${o.length?`<div class="sheet" style="margin-top:22px"><div class="sh"><h2>From earlier weeks</h2><span class="num">${gbp(old)}</span></div>
-   <ul class="lst" style="margin-top:6px">${o.map(([n,v])=>`<li class="line"><span class="n">${esc(n)}</span>${(srv.oldClaimed||{})[n]?'<span class="claim">Says paid</span>':''}<span class="v">${gbp(v)}</span><button class="mini" data-settle="${esc(n)}">Paid</button></li>`).join('')}</ul></div>`:''}
+   <ul class="lst" style="margin-top:6px">${o.map(([n,v])=>`<li class="line"><span class="n">${esc(n)}</span>${(srv.oldClaimed||{})[n]?'<span class="claim">Says paid</span>':''}<span class="v">${gbp(v)}</span>${(srv.oldClaimed||{})[n]?`<button class="nr" data-nr="${esc(n)}">Not received</button>`:''}<button class="mini" data-settle="${esc(n)}">Paid</button></li>`).join('')}</ul></div>`:''}
  </section>`;
 }
 function players(){
  const bl=srv.blocked||[];
- return `<section class="pane"><h1>Players</h1><p class="lede">Anyone with the link can add their own name or bring a mate. "Free up" lets someone sign in on a new phone. Block takes them off and stops their name and phone signing up again.</p>
+ return `<section class="pane"><h1>Players</h1><p class="lede">Anyone with the link can add their own name or bring a mate. "Free up" is for a lost phone or forgotten PIN: it signs that name out everywhere and clears the PIN. Block takes them off and stops their name and phone signing up again.</p>
   <ul class="lst">${srv.squad.map(n=>`<li class="line"><span class="n">${esc(n)}${(srv.onPhone||{})[n]?'':'<small>Not on a phone yet</small>'}</span>${(srv.bal||{})[n]>0?`<span class="v" style="color:var(--owe)">${gbp(srv.bal[n])}</span>`:''}${(srv.onPhone||{})[n]?`<button class="mini" data-free="${esc(n)}">Free up</button>`:''}<button class="mini" data-block="${esc(n)}">Block</button></li>`).join('')||'<li class="none">Nobody yet. Names appear as people add themselves.</li>'}</ul>
   ${bl.length?`<div class="sheet" style="margin-top:22px;border:0"><div class="sh"><h2>Blocked</h2></div><ul class="lst" style="margin-top:6px">${bl.map(n=>`<li class="line"><span class="n" style="color:var(--soft)">${esc(n)}</span><button class="mini" data-unblock="${esc(n)}">Unblock</button></li>`).join('')}</ul></div>`:''}
  </section>`;
@@ -470,7 +475,7 @@ function render(){
  ui.flash='';
  const s=document.querySelector('.sub');
  if(s){s.scrollLeft=subX;const a=s.querySelector('[aria-selected=true]');if(a){const l=a.offsetLeft-20,r=a.offsetLeft+a.offsetWidth+20-s.clientWidth;if(s.scrollLeft>l)s.scrollLeft=l;else if(s.scrollLeft<r)s.scrollLeft=r}subX=s.scrollLeft;fade(s)}
- const f=document.querySelector('#newme,#newmate,#initial');if(f&&!typing())f.focus();
+ const f=document.querySelector('#newme,#newmate,#initial,#pin4');if(f&&!typing())f.focus();
 }
 
 /* ---------- actions ---------- */
@@ -492,7 +497,8 @@ async function claimNew(n){
 }
 async function claimExisting(n){
  await act('claim_name',P({p_name:n,p_existing:true}),r=>{
-  if(r.status==='taken')toast(`${r.name} is already on someone else's phone. If that's you, ask the organiser to free it up.`,'',5000);
+  if(r.status==='taken')toast(`${r.name} is signed in on another phone or app. If that's you, ask the organiser to free it up.`,'',5500);
+  if(r.status==='pin')ui.pinFor=r.name;
   ui.dupe='';ui.dupeStep='';
  });
 }
@@ -519,6 +525,12 @@ document.addEventListener('click',e=>{
    const f=ui.dupe.split(' ')[0],k=f[0].toUpperCase()+f.slice(1)+' '+raw[0].toUpperCase()+raw.slice(1).toLowerCase();
    if(ui.dupeFor==='mate')act('bring_mate',P({p_name:k}),r=>{if(r.status==='exists'){ui.dupeMore=true}else{ui.dupe='';ui.dupeStep='';ui.dupeMore=false;ui.adding='';ui.draft='';toast(r.playing?`${r.name} is in.`:`${r.name} is on the bench.`)}});
    else act('claim_name',P({p_name:k,p_existing:false}),r=>{if(r.status==='exists'){ui.dupeMore=true}else{ui.dupe='';ui.dupeStep='';ui.dupeMore=false;toast(`Welcome, ${r.name}.`)}})}
+ else if(id==='usepin'){const v=$('pin4').value.trim();if(!/^\d{4}$/.test(v))return toast('A PIN is 4 numbers.');
+   act('claim_with_pin',P({p_name:ui.pinFor,p_pin:v}),r=>{if(r.status==='ok'){toast(`Welcome back, ${r.name}.`);ui.pinFor=''}else if(r.status==='wrong')toast(`That PIN isn't right. ${r.left} ${r.left===1?'try':'tries'} left.`);else if(r.status==='locked')toast('Too many wrong PINs. Try again in 15 minutes, or ask the organiser.','',5000)})}
+ else if(id==='cancelpin'){ui.pinFor='';render()}
+ else if(id==='savepin'){const v=$('newpin').value.trim();if(!/^\d{4}$/.test(v))return toast('A PIN is 4 numbers.');act('set_pin',P({p_pin:v}),()=>{ui.pinEdit=false;toast('PIN saved. Use it to sign in on another app or phone.')})}
+ else if(id==='skippin'){if(srv.hasPin)ui.pinEdit=false;else ls.set('bibs.pinskip.'+SLUG,1);render()}
+ else if(id==='editpin'){ui.pinEdit=true;render()}
  else if(id==='notme')act('release_name',P(),()=>{ls.set('bibs.pos.'+SLUG,null)});
  else if(id==='bring'){ui.adding='mate';ui.draft='';render()}
  else if(id==='savemate'){const n=$('newmate').value.trim();if(!n)return toast('Type their name first.');
@@ -537,6 +549,7 @@ document.addEventListener('click',e=>{
  else if(d.pick){srv.teams[d.pick]=ui.pickFor;ui.flash=d.pick;buzz();render();act('org_team',{p_name:d.pick,p_team:ui.pickFor})}
  else if(d.unpick){delete srv.teams[d.unpick];buzz();render();act('org_team',{p_name:d.unpick,p_team:null})}
  else if(d.paynow)act('org_paid',{p_name:d.paynow,p_paid:true},()=>toast(`${d.paynow} has paid.`));
+ else if(d.nr)act('org_not_received',{p_name:d.nr},()=>toast(`${d.nr} will be asked to check their payment.`));
  else if(d.settle)act('org_settle',{p_name:d.settle},()=>toast(`${d.settle} is square.`));
  else if(d.free)act('org_free_name',{p_name:d.free},()=>toast(`${d.free} can now sign in on a new phone.`));
  else if(d.block)act('org_block',{p_name:d.block},()=>toast(`${d.block} is blocked and off the sheet.`));
@@ -560,7 +573,7 @@ document.addEventListener('input',e=>{if(e.target.id==='newme'||e.target.id==='n
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&ui.adding){ui.adding='';render();return}
  if(e.key!=='Enter')return;
- const m={newme:'saveme',newmate:'savemate',initial:'saveinit',email:'signin',password:'signin',code:'redeem',ownercode:'ownerclaim',gname:'newgame',newpw:'setpw'}[e.target.id];
+ const m={newme:'saveme',newmate:'savemate',initial:'saveinit',pin4:'usepin',newpin:'savepin',email:'signin',password:'signin',code:'redeem',ownercode:'ownerclaim',gname:'newgame',newpw:'setpw'}[e.target.id];
  if(m&&$(m)){e.preventDefault();$(m).click()}
 });
 
